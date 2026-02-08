@@ -1,0 +1,72 @@
+{
+  "name": "starlight-i18n-one-directory",
+  "version": "0.1.0",
+  "description": "Astro Starlight plugin for i18n with single directory structure using filename suffixes",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./middleware": {
+      "import": {
+        "types": "./dist/middleware.d.ts",
+        "default": "./dist/middleware.js"
+      },
+      "require": {
+        "types": "./dist/middleware.d.cts",
+        "default": "./dist/middleware.cjs"
+      }
+    },
+    "./components/*": "./src/components/*"
+  },
+  "files": [
+    "dist",
+    "src/components"
+  ],
+  "scripts": {
+    "build": "tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "astro",
+    "starlight",
+    "i18n",
+    "internationalization",
+    "plugin",
+    "localization",
+    "multilingual"
+  ],
+  "author": "",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wizplan/starlight-i18n-one-directory.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wizplan/starlight-i18n-one-directory/issues"
+  },
+  "homepage": "https://github.com/wizplan/starlight-i18n-one-directory#readme",
+  "peerDependencies": {
+    "@astrojs/starlight": ">=0.30.0",
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "@astrojs/starlight": "^0.30.0",
+    "@types/node": "^20.0.0",
+    "astro": "^5.0.0",
+    "tsup": "^8.0.0",
+    "typescript": "^5.3.0"
+  }
+}

@@ -1,0 +1,160 @@
+---
+/**
+ * Custom Language Select component for starlight-i18n-one-directory
+ *
+ * This component overrides Starlight's default LanguageSelect to:
+ * 1. Generate correct localized URLs based on filename suffix pattern
+ * 2. Store locale preference in localStorage/cookie
+ * 3. Dispatch custom event for locale changes
+ */
+
+// Import Starlight's virtual modules (resolved at runtime)
+// @ts-ignore - Virtual modules are resolved at runtime
+import config from 'virtual:starlight/user-config';
+import Select from '@astrojs/starlight/components/Select.astro';
+
+// Get current locale from Astro.locals (set by Starlight's routing)
+// @ts-ignore - Starlight adds starlightRoute to locals
+const currentLocale = Astro.locals.starlightRoute?.locale;
+
+// Get current URL
+const currentUrl = Astro.url;
+
+/**
+ * Build localized URL for a target locale
+ */
+function buildLocalizedUrl(targetLocale: string): string {
+  const pathname = currentUrl.pathname;
+  const segments = pathname.split('/').filter(Boolean);
+
+  // Get all configured locale codes
+  const localeCodes = config.locales ? Object.keys(config.locales) : [];
+
+  // Check if first segment is a locale
+  const firstSegmentIsLocale = localeCodes.includes(segments[0]);
+
+  // Remove current locale prefix if present
+  let pathWithoutLocale = firstSegmentIsLocale ? segments.slice(1) : segments;
+
+  // Check if target locale is 'root' (no prefix)
+  if (targetLocale === 'root') {
+    return '/' + pathWithoutLocale.join('/') + (pathWithoutLocale.length > 0 ? '/' : '');
+  }
+
+  // Build path with target locale prefix
+  const basePath = pathWithoutLocale.length > 0 ? '/' + pathWithoutLocale.join('/') : '';
+  return '/' + targetLocale + basePath + '/';
+}
+
+// Build options from config.locales
+const options = config.locales
+  ? Object.entries(config.locales).map(([code, locale]) => ({
+      value: buildLocalizedUrl(code),
+      selected: code === currentLocale,
+      label: (locale as any)?.label || code,
+    }))
+  : [];
+
+// Get current selected value
+const currentValue = options.find(o => o.selected)?.value || '';
+---
+
+{config.isMultilingual && (
+  <starlight-lang-select data-storage-key="preferred-locale">
+    <Select
+      icon="translate"
+      label="Select language"
+      value={currentValue}
+      options={options}
+      width="7em"
+    />
+  </starlight-lang-select>
+)}
+
+<script>
+  class StarlightLangSelect extends HTMLElement {
+    constructor() {
+      super();
+
+      const select = this.querySelector('select');
+      if (!select) return;
+
+      const storageKey = this.dataset.storageKey || 'preferred-locale';
+
+      select.addEventListener('change', (event) => {
+        const target = event.target as HTMLSelectElement;
+        const newPath = target.value;
+
+        // Extract locale from the new path
+        const locale = this.extractLocaleFromPath(newPath);
+
+        if (locale) {
+          // Store preference
+          this.storePreference(storageKey, locale);
+
+          // Dispatch custom event for other components to listen
+          window.dispatchEvent(new CustomEvent('starlight-i18n-locale-change', {
+            detail: { locale, path: newPath }
+          }));
+        }
+
+        // Navigate to the new path
+        window.location.pathname = newPath;
+      });
+
+      // Handle back/forward navigation cache
+      window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        const markupSelectedIndex = select.querySelector<HTMLOptionElement>('option[selected]')?.index;
+        if (markupSelectedIndex !== undefined && markupSelectedIndex !== select.selectedIndex) {
+          select.selectedIndex = markupSelectedIndex;
+        }
+      });
+    }
+
+    /**
+     * Extract locale code from a URL path
+     */
+    extractLocaleFromPath(path: string): string | null {
+      const segments = path.split('/').filter(Boolean);
+
+      if (segments.length === 0) {
+        return null;
+      }
+
+      const firstSegment = segments[0];
+
+      // Check if it looks like a locale code (2-5 chars, possibly with region)
+      if (/^[a-z]{2}(-[a-z]{2,4})?$/i.test(firstSegment)) {
+        return firstSegment;
+      }
+
+      return null;
+    }
+
+    /**
+     * Store locale preference in localStorage and cookie
+     */
+    storePreference(key: string, locale: string): void {
+      try {
+        localStorage.setItem(key, locale);
+      } catch (e) {
+        // localStorage might be unavailable
+      }
+
+      try {
+        document.cookie = `${key}=${locale}; path=/; max-age=31536000; SameSite=Lax`;
+      } catch (e) {
+        // Cookie might fail in some contexts
+      }
+    }
+  }
+
+  customElements.define('starlight-lang-select', StarlightLangSelect);
+</script>
+
+<style>
+  starlight-lang-select {
+    display: contents;
+  }
+</style>
